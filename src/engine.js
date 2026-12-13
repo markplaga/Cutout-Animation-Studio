@@ -703,16 +703,17 @@ function classifySheet(comps, type, tail) {
       else if (c.w >= torso.w * 0.35 && c.y0 < (map.pelvis || torso).y1 + torso.h * 0.4) { if (!take('pelvis', c)) { (join.pelvis = join.pelvis || [map.pelvis]).push(c); used.add(c); } } }
     if (T.centre.includes('neck')) take('neck', rest.filter(c => c !== torso && c.cy < torso.cy).pop()); }
   const torso = map.torso, rest = () => comps.filter(c => !used.has(c)), far = c => Math.abs(c.cx - mid);
-  if (tail) take('tail', rest().filter(c => c.cy < torso.y0 && !(c.x0 < mid && c.x1 > mid)).sort((a, b) => far(b) - far(a))[0]);
+  /* a tail painted beside the head starts above the torso, though a long one can hang down past its top */
+  if (tail) take('tail', rest().filter(c => c.y0 < torso.y0 && c.y0 < (map.head ? map.head.cy : torso.y0) && c.h > c.w * 1.2 && !(c.x0 < mid && c.x1 > mid)).sort((a, b) => far(b) - far(a))[0] || rest().filter(c => c.cy < torso.y0 && !(c.x0 < mid && c.x1 > mid)).sort((a, b) => far(b) - far(a))[0]);
   const low = Math.max(torso.y1, ...(join.pelvis || [map.pelvis]).filter(Boolean).map(c => c.y1));
   /* nearest gap between a point and a piece's box */
   const gap = (q, c) => Math.hypot(Math.max(c.x0 - q[0], 0, q[0] - c.x1), Math.max(c.y0 - q[1], 0, q[1] - c.y1));
   /* limbs on these sheets hang down: from the shoulder or hip, take the nearest piece, then go on from the bottom of each piece.
      The next piece must sit under the last one, not off to the side (a stray second forearm hangs beside the real one). */
-  const follow = (cs, start) => { const out = []; let at = start; cs = cs.slice();
+  const follow = (cs, start, kx) => { const out = []; let at = start; cs = cs.slice();
     while (cs.length) { let bi = -1, bc = Infinity; cs.forEach((c, i) => { const last = out[out.length - 1];
-        if (last && (Math.abs(c.cx - at[0]) > Math.max(last.w, c.w) * 0.6 || c.y0 > at[1] + Math.max(last.h, c.h) * 0.8 || c.cy < at[1] - c.h * 0.2)) return;
-        const d = gap(at, c) + Math.max(0, at[1] - c.y1) * 1.5; if (d < bc) { bc = d; bi = i; } });
+        if (last && (Math.abs(c.cx - at[0]) > Math.max(last.w, c.w) * 0.6 || c.area > last.area * 4 || c.y0 > at[1] + Math.max(last.h, c.h) * 0.8 || c.cy < at[1] - c.h * 0.2)) return;
+        const d = gap(at, c) + Math.max(0, at[1] - c.y1) * 1.5 + (last || kx ? Math.abs(c.cx - at[0]) * 0.5 : 0); if (d < bc) { bc = d; bi = i; } });
       if (bi < 0) break; const c = cs.splice(bi, 1)[0]; out.push(c); at = [c.bot.cx, c.y1]; }
     return out; };
   const fit = (list, k) => { const g = list.map(c => [c]); while (g.length > k) { let bi = 0, bh = Infinity; for (let i = 0; i + 1 < g.length; i++) { const h = g[i].concat(g[i + 1]).reduce((s, c) => s + c.h, 0); if (h < bh) { bh = h; bi = i; } } g.splice(bi, 2, g[bi].concat(g[bi + 1])); } return g; };
@@ -720,7 +721,7 @@ function classifySheet(comps, type, tail) {
     const side = rest().filter(c => (c.cx - mid) * sign > 0 && c.cy >= torso.y0); if (!side.length) continue;
     /* the arm is followed first, from the shoulder down to the hand; what is left on this side and under the chest is the leg */
     const sh = [sign < 0 ? torso.x0 : torso.x1, torso.y0 + torso.h * 0.15], hp = [torso.cx + sign * torso.w * 0.25, low];
-    const arms = follow(side.filter(c => c.y0 < low + torso.h * 0.5), sh), lc = side.filter(c => !arms.includes(c) && c.y0 > torso.cy); hp[1] = Math.min(low, ...lc.map(c => c.y0)); const legs = follow(lc, hp);
+    const arms = follow(side.filter(c => c.y0 < low + torso.h * 0.5), sh), lc = side.filter(c => !arms.includes(c) && c.y0 > torso.cy); hp[1] = Math.min(low, ...lc.map(c => c.y0)); const legs = follow(lc, hp, true);
     for (const [cs, slots] of [[arms, T.arm], [legs, T.leg]])
       fit(cs, slots.length).forEach((g, i) => { const s = slots[i] + '_' + sd; take(s, g[0]); if (g.length > 1) { join[s] = g; g.forEach(c => used.add(c)); } });
   }

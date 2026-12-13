@@ -1,6 +1,6 @@
 (() => {
 'use strict';
-const VERSION = '3.10.1', KEY = 'animation-studio.v1', D2R = Math.PI / 180;
+const VERSION = '3.11.0', KEY = 'animation-studio.v1', D2R = Math.PI / 180;
 const $ = id => document.getElementById(id);
 const el = (tag, props, ...kids) => { const e = document.createElement(tag); for (const k in props || {}) { const v = props[k]; if (v === null || v === undefined || v === false) continue; if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? '' : v); } kids.flat().forEach(c => { if (c !== null && c !== undefined && c !== false) e.append(c); }); return e; };
 const FORMATS = { '16:9': 16 / 9, 'iPhone': 9 / 19.5, 'iPad': 4 / 3, 'Square': 1 };
@@ -189,7 +189,11 @@ function cutout(img) {
   } else {
     let r = 0, gg = 0, b = 0, m = 0; for (const [cx, cy] of [[2, 2], [W - 8, 2], [2, H - 8], [W - 8, H - 8]]) for (let y = cy; y < cy + 6; y++) for (let x = cx; x < cx + 6; x++) { const i = (y * W + x) * 4; r += d[i]; gg += d[i + 1]; b += d[i + 2]; m++; }
     r /= m; gg /= m; b /= m; key = [r, gg, b]; passes = 3; const T = 58, dist = i => Math.hypot(d[i] - r, d[i + 1] - gg, d[i + 2] - b), seen = new Uint8Array(n), stack = new Int32Array(n); let sp = 0;
-    const push = p => { if (!seen[p] && dist(p * 4) < T) { seen[p] = 1; stack[sp++] = p; } };
+    /* a painted drop shadow on a saturated key is the key colour, darker: same hue, still strongly saturated. Left in, it joins
+       neighbouring pieces into one. It is cleared only where it touches the background, so a piece's own colours are safe. */
+    const kmx = Math.max(r, gg, b), kmn = Math.min(r, gg, b), sat = kmx ? (kmx - kmn) / kmx : 0, kc = [r - kmn, gg - kmn, b - kmn], kl = Math.hypot(...kc) || 1;
+    const shade = i => { if (sat < 0.6) return false; const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]); if (mx < 30 || (mx - mn) / mx < 0.55) return false; const q = [d[i] - mn, d[i + 1] - mn, d[i + 2] - mn], ql = Math.hypot(...q) || 1; return (q[0] * kc[0] + q[1] * kc[1] + q[2] * kc[2]) / (ql * kl) > 0.97; };
+    const push = p => { if (!seen[p] && (dist(p * 4) < T || shade(p * 4))) { seen[p] = 1; stack[sp++] = p; } };
     for (let x = 0; x < W; x++) { push(x); push((H - 1) * W + x); } for (let y = 0; y < H; y++) { push(y * W); push(y * W + W - 1); }
     while (sp) { const p = stack[--sp], x = p % W, y = (p / W) | 0; d[p * 4 + 3] = 0; if (x > 0) push(p - 1); if (x < W - 1) push(p + 1); if (y > 0) push(p - W); if (y < H - 1) push(p + W); }
     /* background shut inside a piece (between fingers, under an arm) is not reached from the edge: clear what is very close to the key */
