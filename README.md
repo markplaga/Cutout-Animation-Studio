@@ -53,3 +53,12 @@ This app gets better with ideas from the people who use it.
 
 <!-- Add one line per shipped suggestion: - Feature name, suggested by @username (#issue) -->
 _Yours could be first._
+
+## Install it on a phone
+
+Open the GitHub Pages link, then:
+
+- **iPhone (Safari):** Share → **Add to Home Screen**.
+- **Android (Chrome):** menu → **Install app** (or **Add to Home screen**).
+
+It opens full screen with its own icon, and works offline after the first visit.
